@@ -100,7 +100,7 @@ jobs:
           echo "::set-output name=sanitized_platform::${SANITIZED_PLATFORM}"
 
       - name: Upload digest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: digest-${{ steps.sanitize_platform.outputs.sanitized_platform }}
           path: /tmp/digests/*
