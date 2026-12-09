@@ -8,6 +8,68 @@ import {
 } from "core/plugins/json-schema-5-samples/fn/index"
 
 describe("sampleFromSchema", () => {
+  const oriDate = Date
+
+  beforeEach(() => {
+    // eslint-disable-next-line no-global-assign
+    Date = function () {
+      this.toISOString = function () {
+        return "2025-04-18T09:13:28.927Z"
+      }
+    }
+  })
+
+  afterEach(() => {
+    // eslint-disable-next-line no-global-assign
+    Date = oriDate
+  })
+
+  it("should fall back to first non-null type for OAS 3.1-style type arrays", () => {
+    const definition = {
+      type: "object",
+      properties: {
+        nullableName: { type: ["string", "null"] },
+        nullFirst: { type: ["null", "integer"] },
+      },
+    }
+
+    expect(sampleFromSchema(definition)).toEqual({
+      nullableName: "string",
+      nullFirst: 0,
+    })
+  })
+
+  it("falls back on type arrays introduced by oneOf", () => {
+    expect(
+      sampleFromSchema({ oneOf: [{ type: ["string", "null"] }] })
+    ).toEqual("string")
+  })
+
+  it("falls back on type arrays introduced by anyOf", () => {
+    expect(
+      sampleFromSchema({ anyOf: [{ type: ["null", "integer"] }] })
+    ).toEqual(0)
+  })
+
+  it("falls back on type arrays in nested oneOf/anyOf properties", () => {
+    const definition = {
+      type: "object",
+      properties: {
+        a: { oneOf: [{ type: ["string", "null"] }] },
+        b: { anyOf: [{ type: ["null", "boolean"] }] },
+      },
+    }
+
+    expect(sampleFromSchema(definition)).toEqual({ a: "string", b: true })
+  })
+
+  it("does not mutate the original schema when falling back on a type array", () => {
+    const definition = { type: ["string", "null"] }
+
+    expect(sampleFromSchema(definition)).toEqual("string")
+    expect(definition.type).toEqual(["string", "null"])
+  })
+
   it("handles Immutable.js objects for nested schemas", function () {
     let definition = fromJS({
       "type": "object",
@@ -341,12 +403,9 @@ describe("sampleFromSchema", () => {
       format: "date-time"
     }
 
-    // 0-20 chops off milliseconds
-    // necessary because test latency can cause failures
-    // it would be better to mock Date globally and expect a string - KS 11/18
-    let expected = new Date().toISOString().substring(0, 20)
+    let expected = "2025-04-18T09:13:28.927Z"
 
-    expect(sampleFromSchema(definition)).toContain(expected)
+    expect(sampleFromSchema(definition)).toEqual(expected)
   })
 
   it("returns example value for date property", () => {
@@ -355,7 +414,18 @@ describe("sampleFromSchema", () => {
       format: "date"
     }
 
-    let expected = new Date().toISOString().substring(0, 10)
+    let expected = "2025-04-18"
+
+    expect(sampleFromSchema(definition)).toEqual(expected)
+  })
+
+  it("returns example value for time property", () => {
+    let definition = {
+      type: "string",
+      format: "time"
+    }
+
+    let expected = "09:13:28.927Z"
 
     expect(sampleFromSchema(definition)).toEqual(expected)
   })
@@ -940,6 +1010,30 @@ describe("sampleFromSchema", () => {
       additionalProp1: "string",
       additionalProp2: "string",
       additionalProp3: "string",
+    }
+
+    expect(sampleFromSchema(definition)).toEqual(expected)
+  })
+
+  it("should handle additionalProperties with x-additionalPropertiesName", () => {
+    const definition = {
+      type: "object",
+      additionalProperties: {
+        type: "string",
+        "x-additionalPropertiesName": "bar",
+      },
+      properties: {
+        foo: {
+          type: "string",
+        },
+      },
+    }
+
+    const expected = {
+      foo: "string",
+      bar1: "string",
+      bar2: "string",
+      bar3: "string",
     }
 
     expect(sampleFromSchema(definition)).toEqual(expected)
@@ -2032,6 +2126,52 @@ describe("createXMLExample", function () {
       expect(sut(definition)).toEqual(expected)
     })
 
+    it("falls back on type arrays for properties rendered as attributes", function () {
+      let expected = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<animals id=\"0\" name=\"string\">\n\t<dog>string</dog>\n</animals>"
+      let definition = {
+        type: "object",
+        properties: {
+          id: {
+            type: ["integer", "null"],
+            xml: {
+              attribute: true
+            }
+          },
+          name: {
+            type: ["null", "string"],
+            xml: {
+              attribute: true
+            }
+          },
+          dog: {
+            type: ["string", "null"]
+          }
+        },
+        xml: {
+          name: "animals"
+        }
+      }
+
+      expect(sut(definition)).toEqual(expected)
+    })
+
+    it("keeps example, default and enum precedence for attributes with type arrays", function () {
+      let expected = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<animals a=\"ex\" b=\"def\" c=\"one\">\n</animals>"
+      let definition = {
+        type: "object",
+        properties: {
+          a: { type: ["string", "null"], example: "ex", xml: { attribute: true } },
+          b: { type: ["string", "null"], default: "def", xml: { attribute: true } },
+          c: { type: ["string", "null"], enum: ["one", "two"], xml: { attribute: true } },
+        },
+        xml: {
+          name: "animals"
+        }
+      }
+
+      expect(sut(definition)).toEqual(expected)
+    })
+
     it("returns object with passed property as attribute with custom name", function () {
       let expected = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<animals test=\"0\">\n\t<dog>string</dog>\n</animals>"
       let definition = {
@@ -2190,6 +2330,27 @@ describe("createXMLExample", function () {
         },
         additionalProperties: {
           type: "string"
+        },
+        xml: {
+          name: "animals"
+        }
+      }
+
+      expect(sut(definition)).toEqual(expected)
+    })
+
+    it("returns object with additional props with x-additionalPropertiesName", function () {
+      let expected = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<animals>\n\t<dog>string</dog>\n\t<animal1>string</animal1>\n\t<animal2>string</animal2>\n\t<animal3>string</animal3>\n</animals>"
+      let definition = {
+        type: "object",
+        properties: {
+          dog: {
+            type: "string"
+          }
+        },
+        additionalProperties: {
+          type: "string",
+          "x-additionalPropertiesName": "animal"
         },
         xml: {
           name: "animals"

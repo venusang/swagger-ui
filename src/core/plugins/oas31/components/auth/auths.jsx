@@ -38,11 +38,7 @@ class Auths extends React.Component {
     e.preventDefault()
 
     let { authActions, definitions } = this.props
-    let auths = definitions
-      .map((val, key) => {
-        return key
-      })
-      .toArray()
+    let auths = definitions.keySeq().toArray()
 
     this.setState(
       auths.reduce((prev, auth) => {
@@ -96,9 +92,11 @@ class Auths extends React.Component {
                     onAuthChange={this.onAuthChange}
                     authorized={authorized}
                     errSelectors={errSelectors}
+                    authSelectors={authSelectors}
                   />
                 )
               })
+              .valueSeq()
               .toArray()}
             <div className="auth-btn-wrapper">
               {nonOauthDefinitions.size === authorizedAuth.size ? (
@@ -110,7 +108,7 @@ class Auths extends React.Component {
                   Logout
                 </Button>
               ) : (
-                <Button 
+                <Button
                   type="submit"
                   className="btn modal-btn auth authorize"
                   aria-label="Apply credentials"
@@ -154,6 +152,7 @@ class Auths extends React.Component {
                   </div>
                 )
               })
+              .valueSeq()
               .toArray()}
           </div>
         ) : null}
@@ -170,9 +169,11 @@ class Auths extends React.Component {
                     onAuthChange={this.onAuthChange}
                     authorized={authorized}
                     errSelectors={errSelectors}
+                    authSelectors={authSelectors}
                   />
                 )
               })
+              .valueSeq()
               .toArray()}
           </div>
         )}

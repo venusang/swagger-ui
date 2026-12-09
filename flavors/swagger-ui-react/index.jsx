@@ -36,6 +36,7 @@ const SwaggerUI = ({
   deepLinking = config.defaults.deepLinking,
   showExtensions = config.defaults.showExtensions,
   showCommonExtensions = config.defaults.showCommonExtensions,
+  unifiedJSONSchemaEnabled = config.defaults.unifiedJSONSchemaEnabled,
   filter = config.defaults.filter,
   requestSnippetsEnabled = config.defaults.requestSnippetsEnabled,
   requestSnippets = config.defaults.requestSnippets,
@@ -45,6 +46,8 @@ const SwaggerUI = ({
   persistAuthorization = config.defaults.persistAuthorization,
   oauth2RedirectUrl = config.defaults.oauth2RedirectUrl,
   onComplete = null,
+  initialState = config.defaults.initialState,
+  uncaughtExceptionHandler = config.defaults.uncaughtExceptionHandler,
 }) => {
   const [system, setSystem] = useState(null)
   const SwaggerUIComponent = system?.getComponent("App", "root")
@@ -80,9 +83,12 @@ const SwaggerUI = ({
       deepLinking,
       showExtensions,
       showCommonExtensions,
+      unifiedJSONSchemaEnabled,
       filter,
       persistAuthorization,
       withCredentials,
+      initialState,
+      uncaughtExceptionHandler,
       ...(typeof oauth2RedirectUrl === "string"
         ? { oauth2RedirectUrl: oauth2RedirectUrl }
         : {}),
@@ -140,6 +146,7 @@ SwaggerUI.propTypes = {
       "head",
       "patch",
       "trace",
+      "query",
     ])
   ),
   queryConfigEnabled: PropTypes.bool,
@@ -157,6 +164,7 @@ SwaggerUI.propTypes = {
   deepLinking: PropTypes.bool,
   showExtensions: PropTypes.bool,
   showCommonExtensions: PropTypes.bool,
+  unifiedJSONSchemaEnabled: PropTypes.bool,
   filter: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]),
   requestSnippetsEnabled: PropTypes.bool,
   requestSnippets: PropTypes.object,
@@ -165,6 +173,8 @@ SwaggerUI.propTypes = {
   persistAuthorization: PropTypes.bool,
   withCredentials: PropTypes.bool,
   oauth2RedirectUrl: PropTypes.string,
+  initialState: PropTypes.object,
+  uncaughtExceptionHandler: PropTypes.func,
 }
 SwaggerUI.System = SwaggerUIConstructor.System
 SwaggerUI.presets = SwaggerUIConstructor.presets

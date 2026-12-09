@@ -5,9 +5,7 @@ import { btoa, buildFormData } from "core/utils"
 export const SHOW_AUTH_POPUP = "show_popup"
 export const AUTHORIZE = "authorize"
 export const LOGOUT = "logout"
-export const PRE_AUTHORIZE_OAUTH2 = "pre_authorize_oauth2"
 export const AUTHORIZE_OAUTH2 = "authorize_oauth2"
-export const VALIDATE = "validate"
 export const CONFIGURE_AUTH = "configure_auth"
 export const RESTORE_AUTHORIZATION = "restore_authorization"
 
@@ -232,7 +230,7 @@ export const authorizeRequest = ( data ) => ( { fn, getConfigs, authActions, err
   .catch(e => {
     let err = new Error(e)
     let message = err.message
-    // swagger-js wraps the response (if available) into the e.response property;
+    // swagger-client wraps the response (if available) into the e.response property;
     // investigate to check whether there are more details on why the authorization
     // request failed (according to RFC 6479).
     // See also https://github.com/swagger-api/swagger-ui/issues/4048

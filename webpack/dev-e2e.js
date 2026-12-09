@@ -22,7 +22,7 @@ const devE2eConfig = configBuilder(
       "swagger-ui-standalone-preset": [
         "./src/standalone/presets/standalone/index.js",
       ],
-      "swagger-ui": "./src/style/main.scss",
+      "swagger-ui": ["./src/style/main.scss", "./src/style/tailwind.css"],
     },
 
     performance: {
@@ -50,12 +50,17 @@ const devE2eConfig = configBuilder(
       host: "0.0.0.0",
       hot: true,
       static: {
-        directory: path.join(__dirname, "../", "test", "e2e-cypress", "static"),
+        directory: path.join(__dirname, "../", "test", "e2e-playwright", "static"),
         publicPath: "/",
       },
       client: {
         logging: "info",
         progress: true,
+        overlay: {
+          errors: true,
+          warnings: false,
+          runtimeErrors: true,
+        },
       },
       devMiddleware: {},
     },

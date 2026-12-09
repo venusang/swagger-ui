@@ -45,6 +45,10 @@ const mappings = {
   docExpansion: { typeCaster: stringTypeCaster },
   dom_id: { typeCaster: nullableStringTypeCaster },
   domNode: { typeCaster: domNodeTypeCaster },
+  fileUploadMediaTypes: {
+    typeCaster: arrayTypeCaster,
+    defaultValue: defaultOptions.fileUploadMediaTypes,
+  },
   filter: { typeCaster: filterTypeCaster },
   fn: { typeCaster: objectTypeCaster },
   initialState: { typeCaster: objectTypeCaster },
@@ -121,6 +125,10 @@ const mappings = {
     typeCaster: booleanTypeCaster,
     defaultValue: defaultOptions.tryItOutEnabled,
   },
+  unifiedJSONSchemaEnabled: {
+    typeCaster: booleanTypeCaster,
+    defaultValue: defaultOptions.unifiedJSONSchemaEnabled,
+  },
   url: { typeCaster: stringTypeCaster },
   urls: { typeCaster: nullableArrayTypeCaster },
   "urls.primaryName": { typeCaster: stringTypeCaster },
@@ -129,6 +137,7 @@ const mappings = {
     typeCaster: booleanTypeCaster,
     defaultValue: defaultOptions.withCredentials,
   },
+  uncaughtExceptionHandler: { typeCaster: nullableFunctionTypeCaster },
 }
 
 export default mappings
