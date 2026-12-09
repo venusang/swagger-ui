@@ -33,6 +33,7 @@ const defaultOptions = Object.freeze({
   defaultModelsExpandDepth: 1,
   showExtensions: false,
   showCommonExtensions: false,
+  unifiedJSONSchemaEnabled: false,
   withCredentials: false,
   requestSnippetsEnabled: false,
   requestSnippets: {
@@ -62,6 +63,7 @@ const defaultOptions = Object.freeze({
     "head",
     "patch",
     "trace",
+    "query",
   ],
   queryConfigEnabled: false,
 
@@ -87,6 +89,15 @@ const defaultOptions = Object.freeze({
   onComplete: null,
   modelPropertyMacro: null,
   parameterMacro: null,
+
+  fileUploadMediaTypes: [
+    "application/octet-stream",
+    "image/",
+    "audio/",
+    "video/",
+  ],
+
+  uncaughtExceptionHandler: null,
 })
 
 export default defaultOptions

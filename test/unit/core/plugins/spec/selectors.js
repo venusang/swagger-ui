@@ -1,4 +1,3 @@
-
 import { fromJS } from "immutable"
 import { fromJSOrdered } from "core/utils"
 import {
@@ -7,6 +6,7 @@ import {
   contentTypeValues,
   operationScheme,
   specJsonWithResolvedSubtrees,
+  operations,
   producesOptionsFor,
   operationWithMeta,
   parameterWithMeta,
@@ -15,7 +15,9 @@ import {
   consumesOptionsFor,
   taggedOperations,
   isMediaTypeSchemaPropertiesEqual,
-  validationErrors
+  getOAS3RequiredRequestBodyContentType,
+  validationErrors,
+  operationSpecPath,
 } from "core/plugins/spec/selectors"
 
 import Petstore from "./assets/petstore.json"
@@ -460,6 +462,7 @@ describe("specJsonWithResolvedSubtrees", function(){
                 },
                 security: [
                   {
+                    // eslint-disable-next-line camelcase
                     petstore_auth: [
                       "write:pets",
                       "read:pets"
@@ -1052,6 +1055,60 @@ describe("consumesOptionsFor", function() {
   })
 })
 describe("taggedOperations", function () {
+  it("should include OpenAPI 3.2 additionalOperations as first-class operations", function () {
+    const system = {
+      getConfigs: () => ({})
+    }
+    const state = fromJS({
+      json: {
+        openapi: "3.2.0",
+        paths: {
+          "/pets": {
+            get: {
+              tags: ["pets"],
+              summary: "List pets with query parameters"
+            },
+            additionalOperations: {
+              LIST: {
+                tags: ["pets"],
+                summary: "List pets with a request body",
+                requestBody: {
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object"
+                      }
+                    }
+                  }
+                }
+              },
+              SEARCH: {
+                tags: ["pets"],
+                summary: "Search pets with a custom method"
+              }
+            }
+          }
+        }
+      }
+    })
+
+    const result = taggedOperations(state)(system)
+    const renderedOperations = result.getIn(["pets", "operations"])
+
+    expect(renderedOperations.map(op => op.get("method")).toJS()).toEqual([
+      "get",
+      "LIST",
+      "SEARCH",
+    ])
+    expect(renderedOperations.getIn([1, "specPath"]).toJS()).toEqual([
+      "paths",
+      "/pets",
+      "additionalOperations",
+      "LIST",
+    ])
+    expect(renderedOperations.getIn([1, "operation", "requestBody", "content", "application/json", "schema", "type"])).toBe("object")
+  })
+
   it("should return a List of ad-hoc tagged operations", function () {
     const system = {
       getConfigs: () => ({})
@@ -1088,7 +1145,8 @@ describe("taggedOperations", function () {
           id: "get-/",
           method: "get",
           path: "/",
-          operation: op
+          operation: op,
+          specPath: ["paths", "/", "get"]
         }]
       }
     })
@@ -1133,7 +1191,8 @@ describe("taggedOperations", function () {
           id: "get-/",
           method: "get",
           path: "/",
-          operation: op
+          operation: op,
+          specPath: ["paths", "/", "get"]
         }]
       }
     })
@@ -1172,7 +1231,8 @@ describe("taggedOperations", function () {
           id: "get-/",
           method: "get",
           path: "/",
-          operation: op
+          operation: op,
+          specPath: ["paths", "/", "get"]
         }]
       }
     })
@@ -1211,8 +1271,185 @@ describe("taggedOperations", function () {
           id: "get-/",
           method: "get",
           path: "/",
-          operation: op
+          operation: op,
+          specPath: ["paths", "/", "get"]
         }]
+      }
+    })
+  })
+  it("should gracefully handle a malformed paths defined as array", function () {
+    const state = fromJS({
+      json: {
+        tags: [null],
+        paths:[
+          {
+            "/users": null,
+            "get": null
+          }
+        ]
+      }
+    })
+
+    const result = operations(state)
+
+    expect(result.toJS()).toEqual([])
+  })
+})
+describe("getOAS3RequiredRequestBodyContentType", () => {
+  const pathMethod = ["/test", "post"]
+
+  it("should use resolved subtree data for standard operations", () => {
+    const state = fromJS({
+      json: {
+        paths: {
+          "/test": {
+            post: {
+              requestBody: {
+                required: false,
+                content: {
+                  "application/json": {
+                    schema: {
+                      required: ["fromJson"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      resolvedSubtrees: {
+        paths: {
+          "/test": {
+            post: {
+              requestBody: {
+                required: true,
+                content: {
+                  "application/json": {
+                    schema: {
+                      required: ["fromResolvedSubtree"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    })
+
+    expect(getOAS3RequiredRequestBodyContentType(state, pathMethod)).toEqual({
+      requestBody: true,
+      requestContentType: {
+        "application/json": ["fromResolvedSubtree"]
+      }
+    })
+  })
+
+  it("should read request body content from additionalOperations", () => {
+    const state = fromJS({
+      json: {
+        paths: {
+          "/test": {
+            additionalOperations: {
+              LIST: {
+                requestBody: {
+                  required: true,
+                  content: {
+                    "application/json": {
+                      schema: {
+                        required: ["filter"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    })
+
+    const result = getOAS3RequiredRequestBodyContentType(state, ["/test", "LIST"])
+
+    expect(result).toEqual({
+      requestBody: true,
+      requestContentType: {
+        "application/json": ["filter"]
+      }
+    })
+  })
+
+  it("should return default requiredObj when requestBody is missing", () => {
+    const state = fromJS({
+      resolvedSubtrees: {
+        paths: {
+          "/test": {
+            post: {}
+          }
+        }
+      }
+    })
+
+    const result = getOAS3RequiredRequestBodyContentType(state, pathMethod)
+
+    expect(result).toEqual({
+      requestBody: false,
+      requestContentType: {}
+    })
+  })
+
+  it("should not crash and return requiredObj when requestBody has no content", () => {
+    const state = fromJS({
+      resolvedSubtrees: {
+        paths: {
+          "/test": {
+            post: {
+              requestBody: {
+                required: true
+              }
+            }
+          }
+        }
+      }
+    })
+
+    const result = getOAS3RequiredRequestBodyContentType(state, pathMethod)
+
+    expect(result).toEqual({
+      requestBody: true,
+      requestContentType: {}
+    })
+  })
+
+  it("should collect required schema fields per content type when content is present", () => {
+    const state = fromJS({
+      resolvedSubtrees: {
+        paths: {
+          "/test": {
+            post: {
+              requestBody: {
+                required: true,
+                content: {
+                  "application/json": {
+                    schema: {
+                      required: ["name", "email"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    })
+
+    const result = getOAS3RequiredRequestBodyContentType(state, pathMethod)
+
+    expect(result).toEqual({
+      requestBody: true,
+      requestContentType: {
+        "application/json": ["name", "email"]
       }
     })
   })
@@ -1400,11 +1637,11 @@ describe("validationErrors", function() {
               "query.with.dot.hash": {
                 errors: [
                   {
-                    error: "Value must be an integer", 
+                    error: "Value must be an integer",
                     propKey: "id"
                   },
-                  { 
-                    error: "Value must be a string", 
+                  {
+                    error: "Value must be a string",
                     propKey: "name"
                   }
                 ]
@@ -1418,12 +1655,12 @@ describe("validationErrors", function() {
               "query.arrayWithObjects.hash": {
                 errors: [
                   {
-                    error: "Parameter string value must be valid JSON", 
+                    error: "Parameter string value must be valid JSON",
                     index: 0
                   },
-                  { 
+                  {
                     error: {
-                      error: "Value must be a string", 
+                      error: "Value must be a string",
                       propKey: "name"
                     },
                     index: 1
@@ -1491,5 +1728,37 @@ describe("validationErrors", function() {
       "For 'objectWithArray' at path 'a[0].b': Value must be a number.",
       "For 'objectWithoutArray' at path 'c.d.e': Value must be a string."
     ])
+  })
+})
+
+describe("additionalOperations fixed-field handling", () => {
+  const state = fromJS({
+    json: {
+      paths: {
+        "/p": {
+          post: { summary: "real" },
+          additionalOperations: {
+            post: { summary: "dup-lower" },
+            POST: { summary: "dup-upper" },
+            COPY: { summary: "custom" },
+          },
+        },
+      },
+    },
+    resolvedSubtrees: {},
+  })
+
+  it("resolves fixed-field methods to the direct path", () => {
+    expect(operationSpecPath(state, "/p", "post")).toEqual(["paths", "/p", "post"])
+  })
+
+  it("resolves custom methods to additionalOperations", () => {
+    expect(operationSpecPath(state, "/p", "COPY"))
+      .toEqual(["paths", "/p", "additionalOperations", "COPY"])
+  })
+
+  it("skips additionalOperations keys duplicating fixed fields in any case", () => {
+    const methods = operations(state).map((op) => op.get("method")).toJS()
+    expect(methods).toEqual(["post", "COPY"])
   })
 })
