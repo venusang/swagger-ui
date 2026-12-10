@@ -1,7 +1,17 @@
 /* eslint-disable no-undef */
-window.onload = function() {
-  window["SwaggerUIBundle"] = window["swagger-ui-bundle"]
-  window["SwaggerUIStandalonePreset"] = window["swagger-ui-standalone-preset"]
+// Swagger URLs are auto-discovered and injected by the server via /dev-helpers/swagger-urls.js
+// If not defined, fall back to empty array
+if (typeof swaggerUrls === 'undefined') {
+  const swaggerUrls = [];
+}
+
+function initSwaggerUI() {
+  if (typeof window.SwaggerUIBundle === 'undefined' || typeof window.SwaggerUIStandalonePreset === 'undefined') {
+    console.log('SwaggerUIBundle not loaded yet, retrying...');
+    setTimeout(initSwaggerUI, 100);
+    return;
+  }
+
   // Build a system
   const ui = SwaggerUIBundle({
     url: "https://petstore.swagger.io/v2/swagger.json",
@@ -10,6 +20,7 @@ window.onload = function() {
       SwaggerUIBundle.presets.apis,
       SwaggerUIStandalonePreset
     ],
+    urls: swaggerUrls,
     plugins: [
       SwaggerUIBundle.plugins.DownloadUrl
     ],
@@ -30,4 +41,10 @@ window.onload = function() {
     useBasicAuthenticationWithAccessCodeGrant: false,
     usePkceWithAuthorizationCodeGrant: false
   })
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSwaggerUI);
+} else {
+  initSwaggerUI();
 }

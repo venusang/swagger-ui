@@ -1,21 +1,26 @@
-<!-- HTML for dev server -->
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Swagger UI</title>
-  <link rel="stylesheet" type="text/css" href="style.css">
-  <style>
-
-  </style>
-</head>
-
-<body>
-  <div id="swagger-ui"></div>
-
-  <script src="dev-helper-initializer.js"></script>
-
-</body>
-
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Swagger UI</title>
+    <link rel="stylesheet" type="text/css" href="/dist/swagger-ui.css">
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    
+    <script src="/dist/swagger-ui-bundle.js" charset="UTF-8"></script>
+    <script src="/dist/swagger-ui-standalone-preset.js" charset="UTF-8"></script>
+    <!-- Load auto-discovered swagger URLs from server -->
+    <script src="/dev-helpers/swagger-urls.js" charset="UTF-8"></script>
+    <script>
+      // Wait for scripts to load, then load initializer
+      window.addEventListener('load', function() {
+        var script = document.createElement('script');
+        script.src = 'dev-helper-initializer.js';
+        script.charset = 'UTF-8';
+        document.body.appendChild(script);
+      });
+    </script>
+  </body>
 </html>
