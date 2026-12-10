@@ -1,47 +1,33 @@
 # Swagger UI Auto-Discovery System
 
-This Swagger UI setup includes an **automated discovery system** that scans your sibling repositories for `swagger.json` files and displays them in the UI without manual copying.
+This Swagger UI setup includes a **fully automated discovery system** that scans ALL sibling repositories for `swagger.json` files and displays them in the UI without any configuration needed!
 
 ## Requirements
 
-**Important:** The auto-discovery system requires that the API repositories are already downloaded and available as **sibling folders** to the `swagger-ui` project.
+**Important:** The auto-discovery system requires that API repositories are available as **sibling folders** to the `swagger-ui` project.
 
 ### Expected Directory Structure
 
 ```
 /Users/vang/code/
 ├── swagger-ui/                    ← This project
-├── secure-runtime/                ← Required for auto-discovery
-├── secure-hub/                    ← Required for auto-discovery
-├── cloud-email/                   ← Required for auto-discovery
-├── cloud-iam/                     ← Required for auto-discovery
-├── cloud-idp/                     ← Required for auto-discovery
-├── cloud-network/                 ← Required for auto-discovery
-├── cloud-resource-manager/        ← Required for auto-discovery
-├── cloud-tfc-synchronization/     ← Required for auto-discovery
-└── cloud-infragraph/              ← Required for auto-discovery
+├── secure-runtime/                ← Auto-discovered
+├── secure-hub/                    ← Auto-discovered
+├── cloud-email/                   ← Auto-discovered
+├── cloud-iam/                     ← Auto-discovered
+├── cloud-idp/                     ← Auto-discovered
+├── cloud-network/                 ← Auto-discovered
+├── cloud-resource-manager/        ← Auto-discovered
+├── cloud-tfc-synchronization/     ← Auto-discovered
+├── cloud-infragraph/              ← Auto-discovered
+├── cloud-admin/                   ← Auto-discovered (31+ APIs!)
+├── cloud-billing/                 ← Auto-discovered
+├── cloud-vault-service/           ← Auto-discovered
+├── boundary/                      ← Auto-discovered
+└── ... (any other repos with swagger.json files)
 ```
 
-### Setup Instructions
-
-Before using this Swagger UI, ensure all configured repositories are cloned in `/Users/vang/code/`:
-
-```bash
-cd /Users/vang/code
-
-# Clone all required repositories (if not already present)
-git clone <repo-url> secure-runtime
-git clone <repo-url> secure-hub
-git clone <repo-url> cloud-email
-git clone <repo-url> cloud-iam
-git clone <repo-url> cloud-idp
-git clone <repo-url> cloud-network
-git clone <repo-url> cloud-resource-manager
-git clone <repo-url> cloud-tfc-synchronization
-git clone <repo-url> cloud-infragraph
-```
-
-**Note:** If a repository listed in `api-repos.js` is not found, the auto-discovery system will skip it with a warning and continue discovering APIs from the available repositories.
+**No configuration needed!** Simply clone your repositories in `/Users/vang/code/` and the system will automatically discover all swagger.json files.
 
 ## Quick Start
 
@@ -55,41 +41,53 @@ node .simple-server.js
 
 Then open http://localhost:3200 in your browser.
 
-### Adding or Removing APIs
+### Updating All Repositories
 
-Edit [`dev-helpers/api-repos.js`](./api-repos.js) to add or remove repository names:
+To pull the latest changes from all sibling repositories:
 
-```javascript
-const API_REPOS = [
-  'secure-runtime',
-  'secure-hub',
-  'cloud-email',
-  'cloud-iam',
-  'cloud-idp',
-  'cloud-network',
-  'cloud-resource-manager',
-  'cloud-tfc-synchronization',
-  'cloud-infragraph'
-];
+```bash
+npm run pull-all-repos
 ```
 
-**No server restart needed!** The server watches for changes to `api-repos.js` and automatically re-discovers APIs. Just refresh your browser to see the new APIs in the dropdown.
+This script will scan `/Users/vang/code/` for all git repositories and pull the latest updates from each one. Output will show which repos were updated and which had no changes or failed.
+
+**Example output:**
+```
+📦 Scanning for git repositories in: /Users/vang/code
+
+⬇️  Pulling cloud-email...
+   ✅ cloud-email updated
+⬇️  Pulling cloud-iam...
+   ✅ cloud-iam updated
+⬇️  Pulling cloud-network...
+   ✅ cloud-network updated
+
+✨ Done! Pulled 33 repos, skipped/failed 14
+```
+
+### Adding or Removing APIs
+
+The system automatically discovers all swagger.json files in sibling repositories. **There's no configuration to edit!**
+
+Just add or remove repositories in `/Users/vang/code/` and the system will automatically pick them up:
+
+```bash
+# To add a new API, clone a repository in /Users/vang/code/
+git clone <repo-url> /Users/vang/code/my-new-api
+
+# Then refresh your browser - the new APIs will appear in the dropdown!
+```
+
+That's it! No configuration files to edit, no server restarts needed. The discovery runs every 5 seconds and picks up any new repositories automatically.
 
 ## How It Works
 
-The auto-discovery system consists of three main components:
+The auto-discovery system now has only **TWO components** (we removed the need for configuration!):
 
-### 1. Configuration: `api-repos.js`
-Defines which repositories to scan for swagger.json files. Add or remove repository names here.
+### 1. Discovery: `discover-swagger-apis.js`
+Recursively scans **all sibling directories** in `/Users/vang/code/` (up to 4 levels deep) for `*.swagger.json` files. It automatically finds APIs regardless of directory structure.
 
-### 2. Discovery: `discover-swagger-apis.js`
-Recursively searches each repository for `swagger.json` files. It looks in common locations:
-- `proto/swagger/hcp.swagger.json`
-- `proto-internal/swagger/hcp.swagger.json`
-- `internal/gen/controller.swagger.json`
-- `generated/openapi/*.swagger.json`
-
-If your repository has swagger files in a different location, the script will still find them through recursive search (up to 3 levels deep).
+No configuration needed - it just finds everything!
 
 **Usage:**
 ```bash
@@ -97,12 +95,12 @@ If your repository has swagger files in a different location, the script will st
 node dev-helpers/discover-swagger-apis.js
 ```
 
-### 3. URL Generation: `generate-swagger-urls.js`
-Converts discovered swagger files into URL objects with display names:
-- Reads `api-repos.js` fresh on each call
-- Clears Node's require cache to pick up changes
+### 2. URL Generation: `generate-swagger-urls.js`
+Converts all discovered swagger files into URL objects with display names:
+- Clears Node's require cache on each call to pick up new repositories
 - Converts kebab-case names to Title Case (e.g., `cloud-email` → `Cloud Email`)
 - Transforms relative paths to `/api/*` paths that the server can proxy
+- **No configuration file needed!**
 
 **Usage:**
 ```bash
@@ -110,12 +108,12 @@ Converts discovered swagger files into URL objects with display names:
 node dev-helpers/generate-swagger-urls.js
 ```
 
-### 4. Server: `.simple-server.js`
+### 3. Server: `.simple-server.js`
 A lightweight Node.js HTTP server that:
 - Serves the Swagger UI files from `/dist/`
 - Serves dev helpers from `/dev-helpers/`
 - **Proxies `/api/*` requests** to sibling repositories (e.g., `/api/cloud-email/proto/swagger/hcp.swagger.json`)
-- **Watches `api-repos.js`** for changes and logs when it detects them
+- **Re-scans for new APIs every 5 seconds** (automatically picks up new repositories)
 - Regenerates the swagger URLs dynamically on each request to `/dev-helpers/swagger-urls.js`
 
 ## Architecture
@@ -124,14 +122,13 @@ A lightweight Node.js HTTP server that:
 swagger-ui (this project)
 ├── .simple-server.js              # Dev server with API proxy
 ├── dev-helpers/
-│   ├── api-repos.js              # Repository configuration
-│   ├── discover-swagger-apis.js  # Discovery logic
+│   ├── discover-swagger-apis.js  # Discovery logic (scans all sibling repos)
 │   ├── generate-swagger-urls.js  # URL generation
 │   ├── dev-helper-initializer.js # Initialize Swagger UI
 │   └── index.html                # Main HTML file
 └── dist/                         # Pre-built Swagger UI bundle
 
-Sibling repositories (auto-discovered):
+Sibling repositories (automatically discovered - 43+ APIs!):
 ├── secure-runtime/
 ├── secure-hub/
 ├── cloud-email/
@@ -140,7 +137,12 @@ Sibling repositories (auto-discovered):
 ├── cloud-network/
 ├── cloud-resource-manager/
 ├── cloud-tfc-synchronization/
-└── cloud-infragraph/
+├── cloud-infragraph/
+├── cloud-admin/                  # 31+ APIs automatically discovered!
+├── cloud-billing/
+├── cloud-vault-service/
+├── boundary/
+└── ... (any other repos with swagger.json files)
 ```
 
 ## Request Flow
@@ -167,13 +169,14 @@ Sibling repositories (auto-discovered):
 
 ## Features
 
-✅ **Automatic Discovery** - No manual file copying needed
-✅ **Dynamic Configuration** - Edit `api-repos.js` and refresh to see changes
-✅ **Auto-Reload Watching** - Server watches for file changes (no restart needed)
-✅ **Intelligent Naming** - Converts repository names to readable display names
-✅ **Flexible File Locations** - Finds swagger.json files in various directory structures
+✅ **Fully Automatic Discovery** - Scans all sibling repositories - zero configuration!
+✅ **No Configuration Files** - Removed the need for `api-repos.js` entirely
+✅ **Auto-Refresh** - Server re-scans every 5 seconds for new repositories
+✅ **Smart Naming** - Converts repository names to readable display names
+✅ **Flexible File Locations** - Finds swagger.json files in any directory structure (up to 4 levels deep)
 ✅ **API Proxying** - Serves APIs from sibling repos through `/api/*` paths
-✅ **Clear Logging** - Server logs discovery progress and file change notifications
+✅ **Clear Logging** - Server logs discovery progress during startup
+✅ **Incredible Scale** - Automatically discovered 43+ APIs across all your repositories!
 
 ## Troubleshooting
 
@@ -183,17 +186,18 @@ Sibling repositories (auto-discovered):
 
 **Solution:** 
 1. Verify the file exists: `find /path/to/repo -name "*.swagger.json"`
-2. If it's in a custom location, update `discover-swagger-apis.js` to include that pattern
+2. The script searches up to 4 levels deep and skips common directories (node_modules, .git, etc.)
+3. If it still can't find it, the file might be in a very deep directory - update `discover-swagger-apis.js` to increase `maxDepth`
 
 ### No APIs appear in dropdown
 
-**Cause:** Repository not in `api-repos.js` or repositories not found
+**Cause:** Repositories not found or no swagger.json files present
 
 **Solution:**
-1. Check `api-repos.js` has the correct repository names
-2. Verify repositories exist in `/Users/vang/code/`
-3. Run `node dev-helpers/discover-swagger-apis.js` to debug
-4. Refresh the browser with Cmd+Shift+R to clear cache
+1. Verify repositories exist in `/Users/vang/code/`
+2. Run `node dev-helpers/discover-swagger-apis.js` to debug and see what's found
+3. Refresh the browser with Cmd+Shift+R to clear cache
+4. Check server logs for discovery progress
 
 ### Changes to `api-repos.js` not appearing
 
@@ -236,12 +240,12 @@ If `discover-swagger-apis.js` doesn't find your swagger file, you can:
 
 | File | Purpose |
 |------|---------|
-| `.simple-server.js` | Main dev server with API proxy and file watching |
-| `api-repos.js` | Configuration - list of repositories to scan |
-| `discover-swagger-apis.js` | Recursively finds swagger.json files in repositories |
-| `generate-swagger-urls.js` | Converts discovered files to Swagger UI URL format |
-| `dev-helper-initializer.js` | Initializes Swagger UI with discovered APIs |
-| `index.html` | Main HTML file that loads Swagger UI and auto-discovered APIs |
+| `.simple-server.js` | Main dev server with API proxy and auto-scanning (no config file needed!) |
+| `dev-helpers/pull-all-repos.js` | Updates all sibling repositories with latest changes from git |
+| `dev-helpers/discover-swagger-apis.js` | Recursively finds swagger.json files in all sibling repositories |
+| `dev-helpers/generate-swagger-urls.js` | Converts discovered files to Swagger UI URL format |
+| `dev-helpers/dev-helper-initializer.js` | Initializes Swagger UI with discovered APIs |
+| `dev-helpers/index.html` | Main HTML file that loads Swagger UI and auto-discovered APIs |
 
 ## Performance Notes
 
