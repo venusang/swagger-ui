@@ -2,6 +2,47 @@
 
 This Swagger UI setup includes an **automated discovery system** that scans your sibling repositories for `swagger.json` files and displays them in the UI without manual copying.
 
+## Requirements
+
+**Important:** The auto-discovery system requires that the API repositories are already downloaded and available as **sibling folders** to the `swagger-ui` project.
+
+### Expected Directory Structure
+
+```
+/Users/vang/code/
+├── swagger-ui/                    ← This project
+├── secure-runtime/                ← Required for auto-discovery
+├── secure-hub/                    ← Required for auto-discovery
+├── cloud-email/                   ← Required for auto-discovery
+├── cloud-iam/                     ← Required for auto-discovery
+├── cloud-idp/                     ← Required for auto-discovery
+├── cloud-network/                 ← Required for auto-discovery
+├── cloud-resource-manager/        ← Required for auto-discovery
+├── cloud-tfc-synchronization/     ← Required for auto-discovery
+└── cloud-infragraph/              ← Required for auto-discovery
+```
+
+### Setup Instructions
+
+Before using this Swagger UI, ensure all configured repositories are cloned in `/Users/vang/code/`:
+
+```bash
+cd /Users/vang/code
+
+# Clone all required repositories (if not already present)
+git clone <repo-url> secure-runtime
+git clone <repo-url> secure-hub
+git clone <repo-url> cloud-email
+git clone <repo-url> cloud-iam
+git clone <repo-url> cloud-idp
+git clone <repo-url> cloud-network
+git clone <repo-url> cloud-resource-manager
+git clone <repo-url> cloud-tfc-synchronization
+git clone <repo-url> cloud-infragraph
+```
+
+**Note:** If a repository listed in `api-repos.js` is not found, the auto-discovery system will skip it with a warning and continue discovering APIs from the available repositories.
+
 ## Quick Start
 
 ### Starting the Dev Server
