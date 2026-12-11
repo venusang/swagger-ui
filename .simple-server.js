@@ -5,7 +5,7 @@ const { generateSwaggerUrlsModule } = require('./dev-helpers/generate-swagger-ur
 
 const PORT = 3200;
 const PROJECT_ROOT = __dirname;
-const DIST_DIR = path.join(PROJECT_ROOT, 'dist');
+const DIST_DIR = path.join(PROJECT_ROOT, 'node_modules', 'swagger-ui-dist');
 const DEV_HELPERS_DIR = path.join(PROJECT_ROOT, 'dev-helpers');
 const PARENT_DIR = path.resolve(PROJECT_ROOT, '..');
 
