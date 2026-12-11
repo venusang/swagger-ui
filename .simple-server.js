@@ -8,25 +8,24 @@ const PROJECT_ROOT = __dirname;
 const DIST_DIR = path.join(PROJECT_ROOT, 'dist');
 const DEV_HELPERS_DIR = path.join(PROJECT_ROOT, 'dev-helpers');
 const PARENT_DIR = path.resolve(PROJECT_ROOT, '..');
-const API_REPOS_PATH = path.join(DEV_HELPERS_DIR, 'api-repos.js');
-
-let lastDiscoveryTime = Date.now();
-
-// Watch for changes to api-repos.js
-fs.watchFile(API_REPOS_PATH, (curr, prev) => {
-  if (curr.mtime !== prev.mtime) {
-    console.log('\n🔄 Detected changes to api-repos.js, re-discovering APIs...');
-    lastDiscoveryTime = Date.now();
-    
-    // Clear caches and re-generate
-    const swaggerUrlsModule = generateSwaggerUrlsModule();
-    console.log('✅ APIs re-discovered:\n' + swaggerUrlsModule);
-  }
-});
 
 // Initial discovery at startup
 const swaggerUrlsModule = generateSwaggerUrlsModule();
 console.log('\n📋 Auto-discovered swagger APIs:\n' + swaggerUrlsModule);
+
+// Watch for changes in sibling repositories (re-scan every 5 seconds)
+let lastScanTime = Date.now();
+setInterval(() => {
+  const discoveryPath = require.resolve('./dev-helpers/discover-swagger-apis');
+  delete require.cache[discoveryPath];
+  
+  const { discoverSwaggerFiles } = require('./dev-helpers/discover-swagger-apis');
+  const currentAPIs = discoverSwaggerFiles();
+  
+  if (currentAPIs.length > 0) {
+    lastScanTime = Date.now();
+  }
+}, 5000);
 
 const server = http.createServer((req, res) => {
   // Special route: /dev-helpers/swagger-urls.js returns the generated swagger URLs
@@ -38,9 +37,9 @@ const server = http.createServer((req, res) => {
   }
 
   let filePath = req.url === '/' ? '/index.html' : req.url;
-  
+
   let fullPath;
-  
+
   // Handle requests for sibling repository files (e.g., /api/cloud-email/proto/swagger/hcp.swagger.json)
   // This allows the browser to fetch swagger.json files from sibling repos
   if (filePath.startsWith('/api/')) {
@@ -59,13 +58,13 @@ const server = http.createServer((req, res) => {
   else {
     fullPath = path.join(DEV_HELPERS_DIR, filePath);
   }
-  
+
   if (!fs.existsSync(fullPath)) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not Found: ' + filePath);
     return;
   }
-  
+
   const ext = path.extname(fullPath);
   const contentTypes = {
     '.html': 'text/html',
@@ -73,7 +72,7 @@ const server = http.createServer((req, res) => {
     '.json': 'application/json',
     '.css': 'text/css',
   };
-  
+
   const contentType = contentTypes[ext] || 'application/octet-stream';
   res.writeHead(200, { 'Content-Type': contentType });
   fs.createReadStream(fullPath).pipe(res);
@@ -81,5 +80,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log(`\n✅ Server running at http://localhost:${PORT}/`);
-  console.log(`👀 Watching api-repos.js for changes...\n`);
+  console.log(`🔍 Auto-scanning for swagger APIs every 5 seconds...\n`);
 });
