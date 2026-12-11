@@ -1,117 +1,226 @@
 /**
- * Discovers swagger.json files in sibling API repositories
- * and generates the swaggerUrls array for dev-helper-initializer.js
+ * Discovers swagger.json files in sibling repositories
+ * Supports two modes:
+ *   1. Auto-discovery: Recursively scans all sibling directories
+ *   2. Curated: Uses explicit API_REPOS list from api-repos.js
  */
-const fs = require('fs');
-const path = require('path');
-const { API_REPOS } = require('./api-repos');
+const fs = require("fs")
+const path = require("path")
 
 function normalizeRepoName(name) {
   // Convert kebab-case to Title Case
   // e.g., "cloud-email" => "Cloud Email", "secure-runtime" => "Secure Runtime"
   return name
-    .split('-')
+    .split("-")
     .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+    .join(" ")
 }
 
-function discoverSwaggerFiles() {
-  const swaggerUrls = [];
-  const parentDir = path.resolve(__dirname, '..');
-  const baseDir = path.resolve(parentDir, '..');
+function discoverSwaggerFiles(parentDir = null) {
+  if (!parentDir) {
+    // Default to parent of dev-helpers
+    parentDir = path.resolve(__dirname, "..")
+  }
 
-  for (const repo of API_REPOS) {
-    const repoPath = path.join(baseDir, repo);
+  // Check config for discovery mode
+  let useAutoDiscovery = true
+  try {
+    // eslint-disable-next-line global-require
+    const { USE_AUTO_DISCOVERY } = require("./api-repos")
+    useAutoDiscovery = USE_AUTO_DISCOVERY
+  } catch (e) {
+    // If api-repos.js doesn't exist, default to auto-discovery
+    useAutoDiscovery = true
+  }
 
-    // Skip if repo doesn't exist
-    if (!fs.existsSync(repoPath)) {
-      console.log(`⚠️  Skipping ${repo}: directory not found`);
-      continue;
-    }
+  const baseDir = path.resolve(parentDir, "..")
+  const swaggerUrls = []
+  const foundRepos = new Set()
 
-    // Look for swagger.json files in common locations
-    const searchPatterns = [
-      path.join(repoPath, 'proto/swagger/hcp.swagger.json'),
-      path.join(repoPath, 'proto/swagger/*.swagger.json'),
-      path.join(repoPath, 'internal/gen/controller.swagger.json'),
-      path.join(repoPath, 'internal/gen/**/*.swagger.json'),
-    ];
+  if (useAutoDiscovery) {
+    // Auto-discovery mode: scan all directories
+    // eslint-disable-next-line no-console
+    console.log("🔍 Mode: Auto-discovery (scanning all repos)")
 
-    let foundFiles = [];
+    const scanDirectory = (dir, maxDepth = 4, currentDepth = 0) => {
+      if (currentDepth >= maxDepth || !fs.existsSync(dir)) return
 
-    // Check for exact file paths
-    for (const pattern of [0, 1]) {
-      const filePath = searchPatterns[pattern];
-      if (fs.existsSync(filePath)) {
-        foundFiles.push(filePath);
+      try {
+        const entries = fs.readdirSync(dir, { withFileTypes: true })
+
+        for (const entry of entries) {
+          const fullPath = path.join(dir, entry.name)
+
+          if (entry.isDirectory()) {
+            // Skip common non-essential directories
+            if (
+              ![
+                "node_modules",
+                ".git",
+                "dist",
+                "build",
+                ".next",
+                ".tmp",
+                ".vscode",
+                ".idea",
+                "coverage",
+                "vendor",
+              ].includes(entry.name)
+            ) {
+              scanDirectory(fullPath, maxDepth, currentDepth + 1)
+            }
+          } else if (entry.name.endsWith(".swagger.json")) {
+            // Extract repo name from path
+            const relativePath = path.relative(baseDir, fullPath)
+            const pathParts = relativePath.split(path.sep)
+            const repoName = pathParts[0]
+
+            // Track this repo
+            foundRepos.add(repoName)
+
+            // Get relative path from swagger-ui project root (parent dir)
+            const parentDirPath = path.resolve(baseDir, "swagger-ui")
+            const relativeToSwaggerUI = path.relative(parentDirPath, fullPath)
+
+            const fileName = path.basename(fullPath, ".swagger.json")
+
+            // Generate display name
+            let displayName = normalizeRepoName(repoName)
+
+            // If this repo has multiple swagger files, add the specific API name
+            const repoSwaggerFiles = entries.filter(e =>
+              e.name.endsWith(".swagger.json")
+            ).length
+
+            if (repoSwaggerFiles > 1) {
+              const apiName = normalizeRepoName(fileName)
+              if (apiName !== displayName) {
+                displayName = `${displayName} - ${apiName}`
+              }
+            }
+
+            swaggerUrls.push({
+              url: relativeToSwaggerUI,
+              name: displayName,
+              repo: repoName,
+              file: fileName,
+            })
+
+            // eslint-disable-next-line no-console
+            console.log(`✅ Found: ${relativeToSwaggerUI} => "${displayName}"`)
+          }
+        }
+      } catch (e) {
+        // Silently skip directories we can't read
       }
     }
 
-    // If no exact matches, do a recursive search
-    if (foundFiles.length === 0) {
-      const findSwaggerFiles = (dir, maxDepth = 3, currentDepth = 0) => {
-        if (currentDepth >= maxDepth || !fs.existsSync(dir)) return [];
-        
-        const files = [];
+    scanDirectory(baseDir)
+  } else {
+    // Curated mode: use API_REPOS list
+    // eslint-disable-next-line global-require
+    const { API_REPOS } = require("./api-repos")
+
+    // eslint-disable-next-line no-console
+    console.log("📋 Mode: Curated list (using API_REPOS)")
+    // eslint-disable-next-line no-console
+    console.log(`   Scanning ${API_REPOS.length} repos: ${API_REPOS.join(", ")}`)
+
+    API_REPOS.forEach((repoName) => {
+      const repoPath = path.resolve(baseDir, repoName)
+
+      if (!fs.existsSync(repoPath)) {
+        // eslint-disable-next-line no-console
+        console.log(`⚠️  Repo not found: ${repoName}`)
+        return
+      }
+
+      // Recursively find swagger.json files in this repo
+      const scanRepoDirectory = (dir, maxDepth = 4, currentDepth = 0) => {
+        if (currentDepth >= maxDepth || !fs.existsSync(dir)) return
+
         try {
-          const entries = fs.readdirSync(dir, { withFileTypes: true });
+          const entries = fs.readdirSync(dir, { withFileTypes: true })
+
           for (const entry of entries) {
-            const fullPath = path.join(dir, entry.name);
-            
-            // Skip common non-essential directories
+            const fullPath = path.join(dir, entry.name)
+
             if (entry.isDirectory()) {
-              if (!['node_modules', '.git', 'dist', 'build', '.next'].includes(entry.name)) {
-                files.push(...findSwaggerFiles(fullPath, maxDepth, currentDepth + 1));
+              // Skip common non-essential directories
+              if (
+                ![
+                  "node_modules",
+                  ".git",
+                  "dist",
+                  "build",
+                  ".next",
+                  ".tmp",
+                  ".vscode",
+                  ".idea",
+                  "coverage",
+                  "vendor",
+                ].includes(entry.name)
+              ) {
+                scanRepoDirectory(fullPath, maxDepth, currentDepth + 1)
               }
-            } else if (entry.name.endsWith('.swagger.json')) {
-              files.push(fullPath);
+            } else if (entry.name.endsWith(".swagger.json")) {
+              const parentDirPath = path.resolve(baseDir, "swagger-ui")
+              const relativeToSwaggerUI = path.relative(parentDirPath, fullPath)
+
+              const fileName = path.basename(fullPath, ".swagger.json")
+              let displayName = normalizeRepoName(repoName)
+
+              const repoSwaggerFiles = entries.filter(e =>
+                e.name.endsWith(".swagger.json")
+              ).length
+
+              if (repoSwaggerFiles > 1) {
+                const apiName = normalizeRepoName(fileName)
+                if (apiName !== displayName) {
+                  displayName = `${displayName} - ${apiName}`
+                }
+              }
+
+              swaggerUrls.push({
+                url: relativeToSwaggerUI,
+                name: displayName,
+                repo: repoName,
+                file: fileName,
+              })
+
+              // eslint-disable-next-line no-console
+              console.log(
+                `✅ Found: ${relativeToSwaggerUI} => "${displayName}"`
+              )
             }
           }
         } catch (e) {
           // Silently skip directories we can't read
         }
-        return files;
-      };
-
-      foundFiles = findSwaggerFiles(repoPath);
-    }
-
-    // Add found files to swaggerUrls
-    for (const filePath of foundFiles) {
-      // Get relative path from swagger-ui project root
-      const relativePath = path.relative(parentDir, filePath);
-      const fileName = path.basename(filePath, '.swagger.json');
-      
-      // Generate display name
-      let displayName = normalizeRepoName(repo);
-      
-      // If multiple files, add the specific API name
-      if (foundFiles.length > 1) {
-        const apiName = normalizeRepoName(fileName);
-        if (apiName !== displayName) {
-          displayName = `${displayName} - ${apiName}`;
-        }
       }
 
-      swaggerUrls.push({
-        url: relativePath,
-        name: displayName,
-        repo: repo,
-        file: fileName
-      });
-
-      console.log(`✅ Found: ${relativePath} => "${displayName}"`);
-    }
+      scanRepoDirectory(repoPath)
+    })
   }
 
-  return swaggerUrls;
+  if (swaggerUrls.length === 0) {
+    // eslint-disable-next-line no-console
+    console.log("⚠️  No swagger.json files found in sibling repositories")
+  } else {
+    // eslint-disable-next-line no-console
+    console.log(`\n📦 Discovered ${swaggerUrls.length} swagger API(s)`)
+  }
+
+  return swaggerUrls
 }
 
-module.exports = { discoverSwaggerFiles };
+module.exports = { discoverSwaggerFiles }
 
 // If run directly, print discovered files
 if (require.main === module) {
-  const files = discoverSwaggerFiles();
-  console.log('\n📋 Discovered swagger files:');
-  console.log(JSON.stringify(files, null, 2));
+  const files = discoverSwaggerFiles()
+  // eslint-disable-next-line no-console
+  console.log("\n📋 Discovered swagger files:")
+  // eslint-disable-next-line no-console
+  console.log(JSON.stringify(files, null, 2))
 }

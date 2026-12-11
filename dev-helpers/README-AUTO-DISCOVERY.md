@@ -29,6 +29,59 @@ This Swagger UI setup includes a **fully automated discovery system** that scans
 
 **No configuration needed!** Simply clone your repositories in `/Users/vang/code/` and the system will automatically discover all swagger.json files.
 
+## Discovery Modes
+
+The system supports **two flexible modes** - choose what works best for you:
+
+### Mode 1: Auto-Discovery (Default) ⚡
+Automatically scans ALL sibling repositories for swagger.json files. Zero configuration needed!
+
+**Use this when:**
+- You want to discover all APIs automatically
+- You're adding/removing repositories frequently
+- You want the system to "just work"
+
+**To enable:** Set `USE_AUTO_DISCOVERY = true` in `api-repos.js`
+
+**Result:** Discovers 43+ APIs across all repositories
+
+### Mode 2: Curated List 📋
+Only scan repositories you explicitly list. Full control over which APIs appear.
+
+**Use this when:**
+- You want a predictable, curated set of APIs
+- You're sharing this with teammates and want consistency
+- You want to hide APIs that aren't ready yet
+
+**To enable:** Set `USE_AUTO_DISCOVERY = false` in `api-repos.js` and edit the `API_REPOS` array
+
+**Example - only show critical APIs:**
+```javascript
+const API_REPOS = [
+  "secure-runtime",
+  "cloud-email",
+  "cloud-iam",
+  "cloud-idp"
+]
+```
+
+### Switching Modes (No Restart Required!)
+
+Just edit `api-repos.js`:
+
+```javascript
+// Auto-discovery (finds 43+ APIs)
+const USE_AUTO_DISCOVERY = true
+
+// OR curated list (only your selected repos)
+const USE_AUTO_DISCOVERY = false
+const API_REPOS = ["secure-runtime", "cloud-email", "cloud-iam"]
+```
+
+Then **refresh your browser** - the new mode takes effect immediately! No server restart needed.
+
+The server clears its cache every 5 seconds and re-reads `api-repos.js` on each request to swagger-urls.js.
+
 ## Quick Start
 
 ### Starting the Dev Server
@@ -82,9 +135,21 @@ That's it! No configuration files to edit, no server restarts needed. The discov
 
 ## How It Works
 
-The auto-discovery system now has only **TWO components** (we removed the need for configuration!):
+The auto-discovery system now supports **TWO MODES** (you choose which one):
 
-### 1. Discovery: `discover-swagger-apis.js`
+### Mode Selection: `api-repos.js`
+A lightweight configuration file that controls whether the system auto-discovers or uses a curated list:
+
+```javascript
+const USE_AUTO_DISCOVERY = true  // Set to false for curated mode
+const API_REPOS = [
+  "secure-runtime",
+  "cloud-email",
+  // ... only used when USE_AUTO_DISCOVERY = false
+]
+```
+
+### Discovery: `discover-swagger-apis.js`
 Recursively scans **all sibling directories** in `/Users/vang/code/` (up to 4 levels deep) for `*.swagger.json` files. It automatically finds APIs regardless of directory structure.
 
 No configuration needed - it just finds everything!
@@ -95,7 +160,7 @@ No configuration needed - it just finds everything!
 node dev-helpers/discover-swagger-apis.js
 ```
 
-### 2. URL Generation: `generate-swagger-urls.js`
+### URL Generation: `generate-swagger-urls.js`
 Converts all discovered swagger files into URL objects with display names:
 - Clears Node's require cache on each call to pick up new repositories
 - Converts kebab-case names to Title Case (e.g., `cloud-email` → `Cloud Email`)
@@ -108,7 +173,7 @@ Converts all discovered swagger files into URL objects with display names:
 node dev-helpers/generate-swagger-urls.js
 ```
 
-### 3. Server: `.simple-server.js`
+### Server: `.simple-server.js`
 A lightweight Node.js HTTP server that:
 - Serves the Swagger UI files from `/dist/`
 - Serves dev helpers from `/dev-helpers/`
@@ -240,9 +305,10 @@ If `discover-swagger-apis.js` doesn't find your swagger file, you can:
 
 | File | Purpose |
 |------|---------|
-| `.simple-server.js` | Main dev server with API proxy and auto-scanning (no config file needed!) |
+| `api-repos.js` | Configuration file - toggle between auto-discovery and curated list modes |
+| `.simple-server.js` | Main dev server with API proxy and auto-scanning (re-reads config every 5 seconds!) |
 | `dev-helpers/pull-all-repos.js` | Updates all sibling repositories with latest changes from git |
-| `dev-helpers/discover-swagger-apis.js` | Recursively finds swagger.json files in all sibling repositories |
+| `dev-helpers/discover-swagger-apis.js` | Finds swagger.json files (supports both auto-discovery and curated modes) |
 | `dev-helpers/generate-swagger-urls.js` | Converts discovered files to Swagger UI URL format |
 | `dev-helpers/dev-helper-initializer.js` | Initializes Swagger UI with discovered APIs |
 | `dev-helpers/index.html` | Main HTML file that loads Swagger UI and auto-discovered APIs |
