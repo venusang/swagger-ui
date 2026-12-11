@@ -4,11 +4,13 @@
  */
 
 function generateSwaggerUrlsModule() {
-  // Clear the require cache for discovery so we get fresh data on each call
+  // Clear the require cache for both modules so we get fresh data on each call
+  const apiReposPath = require.resolve("./api-repos")
   const discoveryPath = require.resolve("./discover-swagger-apis")
+  delete require.cache[apiReposPath]
   delete require.cache[discoveryPath]
 
-  // Now require the fresh version and discover
+  // Now require the fresh versions and discover
   // eslint-disable-next-line global-require
   const { discoverSwaggerFiles } = require("./discover-swagger-apis")
   const swaggerUrls = discoverSwaggerFiles()
