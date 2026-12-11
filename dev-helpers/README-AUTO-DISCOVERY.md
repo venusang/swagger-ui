@@ -2,32 +2,73 @@
 
 This Swagger UI setup includes a **fully automated discovery system** that scans ALL sibling repositories for `swagger.json` files and displays them in the UI without any configuration needed!
 
+## For Teams 👥
+
+**Before you start:** This project requires all API repositories to be cloned as siblings in the same parent directory. Coordinate with your team to ensure everyone has the same directory structure.
+
+### Recommended Team Setup
+
+1. **Create a shared parent directory** (e.g., `/Users/yourname/code/` or `/home/username/projects/`)
+2. **Clone all repositories there:**
+   ```bash
+   mkdir -p ~/code
+   cd ~/code
+   git clone <swagger-ui-repo-url> swagger-ui
+   git clone <api-1-repo-url> secure-runtime
+   git clone <api-2-repo-url> cloud-email
+   # ... clone all other API repos
+   ```
+3. **Everyone uses the same directory structure** to avoid conflicts in `api-repos.js`
+
+### Team Decision: Which Mode?
+
+Discuss with your team and pick one:
+
+| Mode | Best For | Setup |
+|------|----------|-------|
+| **Auto-Discovery** ⚡ | Small teams, frequent repo additions | No coordination needed |
+| **Curated List** 📋 | Larger teams, consistent API set | Edit `api-repos.js` once, everyone benefits |
+
+**Recommendation:** Use **Curated List** mode if you want all teammates to see the same APIs and avoid confusion.
+
 ## Requirements
 
 **Important:** The auto-discovery system requires that API repositories are available as **sibling folders** to the `swagger-ui` project.
 
+### Prerequisites
+
+- **Node.js 20.3.0** (specified in `.nvmrc`)
+  - If you don't have nvm: [Install nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+  - Then: `nvm install 20.3.0 && nvm use 20.3.0`
+- **Git** (for pulling all repos)
+- **All API repositories cloned** as sibling directories
+
 ### Expected Directory Structure
 
 ```
-/Users/vang/code/
-├── swagger-ui/                    ← This project
-├── secure-runtime/                ← Auto-discovered
-├── secure-hub/                    ← Auto-discovered
-├── cloud-email/                   ← Auto-discovered
-├── cloud-iam/                     ← Auto-discovered
-├── cloud-idp/                     ← Auto-discovered
-├── cloud-network/                 ← Auto-discovered
-├── cloud-resource-manager/        ← Auto-discovered
-├── cloud-tfc-synchronization/     ← Auto-discovered
-├── cloud-infragraph/              ← Auto-discovered
-├── cloud-admin/                   ← Auto-discovered (31+ APIs!)
-├── cloud-billing/                 ← Auto-discovered
-├── cloud-vault-service/           ← Auto-discovered
-├── boundary/                      ← Auto-discovered
+~/code/                               ← Your parent directory
+├── swagger-ui/                       ← This project
+│   ├── .simple-server.js
+│   ├── dev-helpers/
+│   │   ├── api-repos.js              ← Edit this to change mode
+│   │   ├── discover-swagger-apis.js
+│   │   └── README-AUTO-DISCOVERY.md  ← This file
+│   └── dist/
+├── secure-runtime/                   ← Auto-discovered
+├── secure-hub/                       ← Auto-discovered
+├── cloud-email/                      ← Auto-discovered
+├── cloud-iam/                        ← Auto-discovered
+├── cloud-idp/                        ← Auto-discovered
+├── cloud-network/                    ← Auto-discovered
+├── cloud-resource-manager/           ← Auto-discovered
+├── cloud-tfc-synchronization/        ← Auto-discovered
+├── cloud-infragraph/                 ← Auto-discovered
+├── cloud-admin/                      ← Auto-discovered (31+ APIs!)
+├── cloud-billing/                    ← Auto-discovered
+├── cloud-vault-service/              ← Auto-discovered
+├── boundary/                         ← Auto-discovered
 └── ... (any other repos with swagger.json files)
 ```
-
-**No configuration needed!** Simply clone your repositories in `/Users/vang/code/` and the system will automatically discover all swagger.json files.
 
 ## Discovery Modes
 
@@ -65,34 +106,56 @@ const API_REPOS = [
 ]
 ```
 
-### Switching Modes (No Restart Required!)
+### Switching Modes
 
-Just edit `api-repos.js`:
+**Important:** Config changes require a server restart.
 
-```javascript
-// Auto-discovery (finds 43+ APIs)
-const USE_AUTO_DISCOVERY = true
-
-// OR curated list (only your selected repos)
-const USE_AUTO_DISCOVERY = false
-const API_REPOS = ["secure-runtime", "cloud-email", "cloud-iam"]
-```
-
-Then **refresh your browser** - the new mode takes effect immediately! No server restart needed.
-
-The server clears its cache every 5 seconds and re-reads `api-repos.js` on each request to swagger-urls.js.
+1. Edit `api-repos.js` - change `USE_AUTO_DISCOVERY = false`
+2. Stop the server - Ctrl+C
+3. Start the server again - see Quick Start below
+4. Hard refresh browser - Cmd+Shift+R
+5. APIs list updates! ✅
 
 ## Quick Start
 
-### Starting the Dev Server
+### First Time Setup (Everyone Does This Once)
 
 ```bash
-cd /path/to/swagger-ui
-source ~/.nvm/nvm.sh && nvm use 20.3.0
+# 1. Clone swagger-ui
+git clone <swagger-ui-repo> ~/code/swagger-ui
+cd ~/code/swagger-ui
+
+# 2. Load nvm and use correct Node version
+source ~/.nvm/nvm.sh
+nvm use 20.3.0  # Uses version from .nvmrc
+
+# 3. Make sure all API repos are cloned as siblings
+# (Ask your team lead or check the team wiki)
+# They should be in ~/code/secure-runtime, ~/code/cloud-email, etc.
+
+# 4. Update all repos to latest (one-time or periodic)
+npm run pull-all-repos
+
+# 5. Start the dev server
 node .simple-server.js
+
+# 6. Open in browser
+# http://localhost:3200
 ```
 
-Then open http://localhost:3200 in your browser.
+✅ Done! You should see the Swagger UI with all discovered APIs.
+
+### Daily Usage
+
+```bash
+# Start the server (from swagger-ui directory)
+source ~/.nvm/nvm.sh && nvm use 20.3.0 && node .simple-server.js
+
+# In another terminal, optionally update all repos
+npm run pull-all-repos
+
+# Open http://localhost:3200
+```
 
 ### Updating All Repositories
 
@@ -102,11 +165,11 @@ To pull the latest changes from all sibling repositories:
 npm run pull-all-repos
 ```
 
-This script will scan `/Users/vang/code/` for all git repositories and pull the latest updates from each one. Output will show which repos were updated and which had no changes or failed.
+This script will scan your parent directory for all git repositories and pull the latest updates from each one. Output will show which repos were updated and which had no changes or failed.
 
 **Example output:**
 ```
-📦 Scanning for git repositories in: /Users/vang/code
+📦 Scanning for git repositories in: /Users/username/code
 
 ⬇️  Pulling cloud-email...
    ✅ cloud-email updated
@@ -245,33 +308,97 @@ Sibling repositories (automatically discovered - 43+ APIs!):
 
 ## Troubleshooting
 
-### "Failed to load API definition"
+### Common Setup Issues
+
+#### "Cannot find module 'nvm' or Node version error"
+
+**Solution:**
+```bash
+# Install nvm if you don't have it
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+
+# Then restart your terminal and try:
+source ~/.nvm/nvm.sh
+nvm use 20.3.0
+```
+
+#### "Port 3200 already in use"
+
+**Solution:**
+```bash
+# Find what's using port 3200
+lsof -i :3200
+
+# Kill the process (replace PID with the actual process ID)
+kill -9 <PID>
+
+# Or use a different port - edit .simple-server.js line 5:
+const PORT = 3201; // Change to any free port
+```
+
+#### "API repositories not found"
+
+**Check:**
+1. Run `ls ~/code/` and verify all repos are there
+2. If repos are elsewhere, ask your team for the correct path
+3. If using different directory, update `.simple-server.js` line 10 to your path
+
+### Runtime Issues
+
+#### "No APIs appear in dropdown"
+
+**Cause:** Repositories not found or no swagger.json files present
+
+**Solution:**
+1. Verify repositories exist in `/Users/username/code/`
+2. Run `node dev-helpers/discover-swagger-apis.js` to debug and see what's found
+3. Refresh the browser with Cmd+Shift+R to clear cache
+4. Check server logs for discovery progress (look for ✅ Found messages)
+
+#### "Failed to load API definition"
 
 **Cause:** The swagger file exists in a location the discovery script doesn't check
 
 **Solution:** 
 1. Verify the file exists: `find /path/to/repo -name "*.swagger.json"`
-2. The script searches up to 4 levels deep and skips common directories (node_modules, .git, etc.)
-3. If it still can't find it, the file might be in a very deep directory - update `discover-swagger-apis.js` to increase `maxDepth`
+2. The script searches up to 4 levels deep and skips common directories (node_modules, .git, dist, build, etc.)
+3. If still not found, the file might be in a very deep directory - update `discover-swagger-apis.js` to increase `maxDepth` from 4 to 5 or higher
 
-### No APIs appear in dropdown
+#### "API list hasn't changed after editing api-repos.js"
 
-**Cause:** Repositories not found or no swagger.json files present
-
-**Solution:**
-1. Verify repositories exist in `/Users/vang/code/`
-2. Run `node dev-helpers/discover-swagger-apis.js` to debug and see what's found
-3. Refresh the browser with Cmd+Shift+R to clear cache
-4. Check server logs for discovery progress
-
-### Changes to `api-repos.js` not appearing
-
-**Cause:** Browser cache or stale swagger-urls.js
+**Cause:** Browser cache or config not reloaded
 
 **Solution:**
-1. Hard refresh browser: Cmd+Shift+R
-2. Check server console for "🔄 Detected changes to api-repos.js" message
-3. If not seen, server may not be watching. Restart it.
+1. **Restart the server** - Ctrl+C then restart with `node .simple-server.js`
+2. Hard refresh browser - Cmd+Shift+R (not just Cmd+R)
+3. Wait 5 seconds for auto-scan to complete
+4. If still not working, check server logs for mode messages (🔍 or 📋)
+
+### Team Issues
+
+#### "Everyone sees different APIs"
+
+**Cause:** Some teammates in auto-discovery, some in curated mode
+
+**Solution:** 
+1. Team lead edits `dev-helpers/api-repos.js`
+2. Sets `USE_AUTO_DISCOVERY = false` and curates the `API_REPOS` list
+3. Commits and pushes the change
+4. All teammates restart their servers
+5. Now everyone sees the same APIs! ✅
+
+#### "New API repos not showing up for the team"
+
+**Solution (auto-discovery mode):**
+1. New repo should be auto-discovered within 5 seconds
+2. If not: restart the server
+3. If still not: run `node dev-helpers/discover-swagger-apis.js` to debug
+
+**Solution (curated mode):**
+1. Team lead adds the repo to `API_REPOS` in `api-repos.js`
+2. Commits and pushes
+3. All teammates pull latest
+4. All teammates restart their servers
 
 ## Customization
 
